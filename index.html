@@ -24,6 +24,11 @@
   #status { padding: 0 32px; }
   #status button { margin-top: 20px; padding: 12px 24px; border: 0; border-radius: 22px; font: inherit;
     color: #fff; background: #9F4A2B; }
+  #trouble { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 10;
+    display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-radius: 16px; background: #3A2A26; color: #fff;
+    font: 14px -apple-system, sans-serif; }
+  #trouble span { flex: 1 1 100%; overflow-wrap: anywhere; }
+  #trouble button { padding: 8px 14px; border: 0; border-radius: 16px; font: inherit; color: #fff; background: #9F4A2B; }
   @media (prefers-color-scheme: dark) { html, body { background: #121618; } #splash { color: #9DAAB3; } }
 </style>
 </head>
@@ -40,6 +45,6 @@
   }
   addEventListener('error', early, true);
 </script>
-<script type="module" src="start.js?v=e012ee29cffd"></script>
+<script type="module" src="start.js?v=087d4b558d15"></script>
 </body>
 </html>

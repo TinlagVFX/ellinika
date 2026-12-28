@@ -1,7 +1,7 @@
 // Держит приложение на телефоне целиком, чтобы оно открывалось без интернета.
 // Список файлов и версию подставляет сборка.
-const FILES = ['./', '0ae4019c8417432e9ab5.wasm', '6c56c39d16176f79727d.wasm', 'app.js', 'dict.version', 'fonts/NotoSans-Medium.ttf', 'fonts/NotoSans-Regular.ttf', 'fonts/NotoSans-SemiBold.ttf', 'grammar.json', 'host.js', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'lib/fflate.js', 'lib/sqlite3.js', 'lib/sqlite3.wasm', 'manifest.webmanifest', 'start.js'];
-const APP = 'app-e012ee29cffd';
+const FILES = ['./', '6c56c39d16176f79727d.wasm', '7ad4d8d7466e73c38a51.wasm', 'app.js', 'dict.version', 'fonts/NotoSans-Medium.ttf', 'fonts/NotoSans-Regular.ttf', 'fonts/NotoSans-SemiBold.ttf', 'grammar.json', 'host.js', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'lib/fflate.js', 'lib/sqlite3.js', 'lib/sqlite3.wasm', 'manifest.webmanifest', 'start.js'];
+const APP = 'app-087d4b558d15';
 const DICT = 'dictionary'; // им заведует start.js
 const EXTRA = 'extra';
 

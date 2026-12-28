@@ -1,4 +1,4 @@
-import { boot, flush } from './host.js?v=e012ee29cffd';
+import { boot, flush } from './host.js?v=087d4b558d15';
 import { t as sqlite3InitModule } from './lib/sqlite3.js';
 
 removeEventListener('error', globalThis.early, true);
@@ -13,6 +13,23 @@ function fail(text) {
   again.onclick = () => location.reload();
   line.append(document.createElement('br'), again);
   document.body.append(splash);
+}
+
+/** Сбой в работающем приложении: оно могло и уцелеть, поэтому только полоска внизу. */
+function warn(text) {
+  document.getElementById('trouble')?.remove();
+  const bar = document.createElement('div');
+  bar.id = 'trouble';
+  const words = document.createElement('span');
+  words.textContent = 'Сбой: ' + text.slice(0, 200);
+  const again = document.createElement('button');
+  again.textContent = 'Открыть заново';
+  again.onclick = () => location.reload();
+  const close = document.createElement('button');
+  close.textContent = 'Скрыть';
+  close.onclick = () => bar.remove();
+  bar.append(words, again, close);
+  document.body.append(bar);
 }
 
 // ---------- Графика ----------
@@ -78,7 +95,10 @@ addEventListener('ellinika-started', () => requestAnimationFrame(() => requestAn
   if (!leaving) splash.remove();
   guardOffline();
 })));
-addEventListener('error', (event) => { if (!started && event.message) fail('Не открылось: ' + event.message); });
+addEventListener('error', (event) => {
+  if (!event.message || event.message.includes('ResizeObserver')) return;
+  if (started) warn(event.message); else fail('Не открылось: ' + event.message);
+});
 addEventListener('unhandledrejection', (event) => {
   if (!started) fail('Не открылось: ' + (event.reason?.message ?? event.reason));
 });
@@ -137,7 +157,7 @@ try {
     fontNames: ['NotoSans-Regular', 'NotoSans-Medium', 'NotoSans-SemiBold'],
   });
   const script = document.createElement('script');
-  script.src = 'app.js?v=e012ee29cffd';
+  script.src = 'app.js?v=087d4b558d15';
   script.onerror = () => fail('Приложение не загрузилось. Проверьте интернет.');
   document.body.append(script);
 } catch (error) {

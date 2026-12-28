@@ -47,6 +47,35 @@ function store(path, bytes) {
   written.then(() => writes.delete(written));
 }
 
+/** Safari не пишет текст ошибки в stack, поэтому он идёт отдельной строкой. */
+function describe(error) {
+  if (!error?.stack) return String(error?.message ?? error);
+  const title = `${error.name}: ${error.message}`;
+  return `${title}\n${navigator.userAgent}\n${measures()}\n${error.stack}`;
+}
+
+// ---------- Размеры текста ----------
+// Больше этого Compose не принимает и роняет весь экран. На айфоне движок текста иногда
+// отвечает непомерным числом, поэтому ответ проверяется по пути (подключает сборка).
+const LARGEST = 200000;
+const odd = [];
+let sample = '';
+
+function sane(name, measure) {
+  const fits = (value) => value >= 0 && value <= LARGEST;
+  return (paragraph) => {
+    const first = measure(paragraph);
+    if (fits(first)) return first;
+    const second = measure(paragraph);
+    if (odd.length < 5) odd.push(`${name}: ${first}, повторно ${second}`);
+    if (fits(second)) return second;
+    return second > LARGEST ? LARGEST : 0;
+  };
+}
+
+/** Что известно об измерениях: идёт в запись о сбое. */
+const measures = () => [`dpr ${devicePixelRatio}, ${innerWidth}×${innerHeight}`, sample, ...odd].join('; ');
+
 function note(text) {
   const moment = new Date().toLocaleString('ru');
   try { localStorage.setItem('last-crash', `${moment}\n\n${text}`); } catch { /* хранилище закрыто */ }
@@ -273,11 +302,13 @@ const Elli = {
   },
 
   // Приложение
+  sane,
+  sample(text) { sample = text; },
   lastCrash() { try { return localStorage.getItem('last-crash'); } catch { return null; } },
   forgetCrash() { try { localStorage.removeItem('last-crash'); } catch { /* нечего стирать */ } },
   watchCrashes() {
-    addEventListener('error', (e) => note(e.error?.stack ?? e.message));
-    addEventListener('unhandledrejection', (e) => note(e.reason?.stack ?? String(e.reason)));
+    addEventListener('error', (e) => note(describe(e.error ?? e.message)));
+    addEventListener('unhandledrejection', (e) => note(describe(e.reason)));
   },
   onHidden(action) {
     const listener = () => { if (document.visibilityState === 'hidden') action(); };
