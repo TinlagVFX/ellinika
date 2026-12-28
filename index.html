@@ -18,10 +18,12 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #EDEFF0; overscroll-behavior: none;
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #app { position: fixed; inset: 0; }
-  #splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+  #splash { position: fixed; inset: 0; z-index: 9; background: inherit; display: flex; flex-direction: column; align-items: center;
     justify-content: center; gap: 20px; font: 16px -apple-system, sans-serif; color: #5D6973; text-align: center; }
   #splash img { width: 96px; border-radius: 22px; }
   #status { padding: 0 32px; }
+  #status button { margin-top: 20px; padding: 12px 24px; border: 0; border-radius: 22px; font: inherit;
+    color: #fff; background: #9F4A2B; }
   @media (prefers-color-scheme: dark) { html, body { background: #121618; } #splash { color: #9DAAB3; } }
 </style>
 </head>

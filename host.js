@@ -6,6 +6,7 @@ const files = new Map();          // путь → Uint8Array; копия тог�
 const texts = new Map();          // небольшие файлы приложения: грамматика, версия словаря
 const fonts = new Map();
 const bases = [];                 // открытые базы
+const writes = new Set();         // записи, которые ещё не легли на диск
 let sqlite, storage = null, dictionary = null;
 
 // ---------- Хранилище ----------
@@ -38,7 +39,12 @@ function store(path, bytes) {
   if (bytes) place.put(bytes, path); else place.delete(path);
   const failed = () => note('Данные не сохранились: ' + (change.error?.message ?? 'нет места'));
   change.onerror = failed;
-  change.onabort = failed;
+  const written = new Promise((done) => {
+    change.oncomplete = done;
+    change.onabort = () => { failed(); done(); };
+  });
+  writes.add(written);
+  written.then(() => writes.delete(written));
 }
 
 function note(text) {
@@ -102,6 +108,12 @@ function later(base) {
 }
 
 export function saveAll() { for (const base of bases) if (base) save(base); }
+
+/** Сохраняет всё и ждёт, пока оно ляжет на диск. */
+export async function flush() {
+  saveAll();
+  await Promise.all(writes);
+}
 
 function step(id, sql, args, collect) {
   const base = bases[id];
@@ -278,7 +290,7 @@ const Elli = {
     return () => { const at = backs.indexOf(action); if (at >= 0) backs.splice(at, 1); };
   },
   call(action) { action(); },
-  started() { document.getElementById('splash')?.remove(); },
+  started() { dispatchEvent(new Event('ellinika-started')); },
 
   // Озвучка
   hasVoice: () => 'speechSynthesis' in globalThis && greekVoice() !== null,
@@ -366,9 +378,10 @@ globalThis.Elli = Elli;
 
 /** Распаковывает словарь сразу в память базы: второй копии на 80 МБ не возникает. */
 async function unpack(packed) {
-  const size = new DataView(packed.buffer, packed.byteOffset + packed.byteLength - 4, 4).getUint32(0, true);
+  const whole = new Blob([packed]);
+  const size = new DataView(await whole.slice(-4).arrayBuffer()).getUint32(0, true);
   const place = sqlite.wasm.alloc(size);
-  const reader = new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+  const reader = whole.stream().pipeThrough(new DecompressionStream('gzip')).getReader();
   let at = 0;
   for (;;) {
     const { done, value } = await reader.read();

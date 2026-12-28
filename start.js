@@ -1,7 +1,86 @@
-import { boot } from './host.js';
+import { boot, flush } from './host.js';
 import { t as sqlite3InitModule } from './lib/sqlite3.js';
 
+const splash = document.getElementById('splash');
 const line = document.getElementById('status');
+
+/** Возвращает заставку с объяснением и кнопкой: пустого экрана быть не должно. */
+function fail(text) {
+  line.textContent = text;
+  const again = document.createElement('button');
+  again.textContent = 'Открыть заново';
+  again.onclick = () => location.reload();
+  line.append(document.createElement('br'), again);
+  document.body.append(splash);
+}
+
+// ---------- Графика ----------
+// Айфон отбирает её у страницы, когда не хватает памяти или приложение долго свёрнуто.
+// Compose нарисовать себя заново не умеет, поэтому сохраняем данные и открываемся ещё раз.
+const drawn = []; // холсты, созданные при запуске
+let started = false, leaving = false;
+const original = HTMLCanvasElement.prototype.getContext;
+HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+  const made = original.call(this, kind, ...rest);
+  if (made && kind === 'webgl2' && !this.__watched) {
+    this.__watched = true;
+    this.addEventListener('webglcontextlost', () => { if (this.isConnected) reopen(); });
+    if (!started) drawn.push(made);
+  }
+  return made;
+};
+
+const visible = () => new Promise((done) => {
+  const check = () => {
+    if (document.visibilityState !== 'visible') return;
+    document.removeEventListener('visibilitychange', check);
+    done();
+  };
+  document.addEventListener('visibilitychange', check);
+  check();
+});
+
+/** Не больше двух раз за минуту, иначе страница открывалась бы по кругу. */
+function mayReopen() {
+  try {
+    const recent = JSON.parse(sessionStorage.getItem('reopened') ?? '[]').filter((at) => Date.now() - at < 60000);
+    if (recent.length >= 2) return false;
+    sessionStorage.setItem('reopened', JSON.stringify([...recent, Date.now()]));
+    return true;
+  } catch { return false; }
+}
+
+async function reopen() {
+  if (leaving) return;
+  leaving = true;
+  line.textContent = 'Открываем заново…';
+  document.body.append(splash);
+  await Promise.race([flush().catch(console.error), new Promise((done) => setTimeout(done, 3000))]);
+  await visible();
+  if (mayReopen()) location.reload();
+  else fail('Айфону не хватает памяти на графику. Закройте лишние приложения.');
+}
+
+// ---------- Работа без сети ----------
+let guarded = false;
+function guardOffline() {
+  if (guarded || !('serviceWorker' in navigator)) return;
+  guarded = true;
+  navigator.serviceWorker.register('sw.js').catch((error) => console.warn('без офлайна:', error));
+}
+
+// Заставка уходит, только когда приложению действительно есть на чём рисовать.
+addEventListener('ellinika-started', () => requestAnimationFrame(() => requestAnimationFrame(() => {
+  started = true;
+  const lost = drawn.splice(0).some((made) => made.canvas.isConnected && made.isContextLost());
+  if (lost) return reopen();
+  if (!leaving) splash.remove();
+  guardOffline();
+})));
+addEventListener('error', (event) => { if (!started && event.message) fail('Не открылось: ' + event.message); });
+addEventListener('unhandledrejection', (event) => {
+  if (!started) fail('Не открылось: ' + (event.reason?.message ?? event.reason));
+});
 
 /** Проверка на сборщик мусора в WebAssembly: без него Kotlin в браузере не запускается. */
 const modern = () => WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 95, 1, 120, 0]));
@@ -21,7 +100,7 @@ async function read(name) {
 async function dictionary(name) {
   const cache = await caches.open('dictionary').catch(() => null);
   const known = await cache?.match(name);
-  if (known) return new Uint8Array(await known.arrayBuffer());
+  if (known) return known.blob();
   const response = await fetch(name);
   if (!response.ok) throw new Error(`словарь: ${response.status}`);
   const total = Number(response.headers.get('content-length')) || 0;
@@ -43,14 +122,14 @@ async function dictionary(name) {
       await cache.put(name, new Response(whole));
     } catch (error) { console.warn('словарь не сохранён:', error); }
   }
-  return new Uint8Array(await whole.arrayBuffer());
+  return whole;
 }
 
 try {
   if (!modern()) throw new Error('нужна iOS 18.2 или новее — обновите айфон в Настройках');
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch((error) => console.warn('без офлайна:', error));
-  }
+  // Файлы для работы без сети качаются после запуска, чтобы не занимать память разом с
+  // приложением. Но и без запуска — иначе исправленная версия не пришла бы.
+  setTimeout(guardOffline, 20000);
   await boot({
     read,
     initSqlite: () => sqlite3InitModule({ print: () => {}, printErr: console.warn }),
@@ -58,9 +137,10 @@ try {
   });
   const script = document.createElement('script');
   script.src = 'app.js';
-  script.onerror = () => { line.textContent = 'Приложение не загрузилось. Проверьте интернет и откройте ещё раз.'; };
+  script.onerror = () => fail('Приложение не загрузилось. Проверьте интернет.');
   document.body.append(script);
 } catch (error) {
   console.error(error);
-  line.textContent = 'Не открылось: ' + error.message;
+  guardOffline();
+  fail('Не открылось: ' + error.message);
 }
