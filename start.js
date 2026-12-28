@@ -1,4 +1,4 @@
-import { boot, flush } from './host.js?v=087d4b558d15';
+import { boot, flush } from './host.js?v=d13700574cfd';
 import { t as sqlite3InitModule } from './lib/sqlite3.js';
 
 removeEventListener('error', globalThis.early, true);
@@ -79,13 +79,13 @@ async function reopen() {
   else fail('Айфону не хватает памяти на графику. Закройте лишние приложения.');
 }
 
-// ---------- Работа без сети ----------
-let guarded = false;
-function guardOffline() {
-  if (guarded || !('serviceWorker' in navigator)) return;
-  guarded = true;
-  navigator.serviceWorker.register('sw.js').catch((error) => console.warn('без офлайна:', error));
+// ---------- Прежний офлайн-помощник ----------
+// Он отдавал страницу из памяти телефона, и со второго открытия экран оставался белым.
+async function dropHelper() {
+  for (const old of await navigator.serviceWorker?.getRegistrations() ?? []) await old.unregister();
+  for (const name of await caches.keys()) if (name !== 'dictionary') await caches.delete(name);
 }
+dropHelper().catch((error) => console.warn('помощник не убран:', error));
 
 // Заставка уходит, только когда приложению действительно есть на чём рисовать.
 addEventListener('ellinika-started', () => requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -93,7 +93,6 @@ addEventListener('ellinika-started', () => requestAnimationFrame(() => requestAn
   const lost = drawn.splice(0).some((made) => made.canvas.isConnected && made.isContextLost());
   if (lost) return reopen();
   if (!leaving) splash.remove();
-  guardOffline();
 })));
 addEventListener('error', (event) => {
   if (!event.message || event.message.includes('ResizeObserver')) return;
@@ -148,20 +147,16 @@ async function dictionary(name) {
 
 try {
   if (!modern()) throw new Error('нужна iOS 18.2 или новее — обновите айфон в Настройках');
-  // Файлы для работы без сети качаются после запуска, чтобы не занимать память разом с
-  // приложением. Но и без запуска — иначе исправленная версия не пришла бы.
-  setTimeout(guardOffline, 20000);
   await boot({
     read,
     initSqlite: () => sqlite3InitModule({ print: () => {}, printErr: console.warn }),
     fontNames: ['NotoSans-Regular', 'NotoSans-Medium', 'NotoSans-SemiBold'],
   });
   const script = document.createElement('script');
-  script.src = 'app.js?v=087d4b558d15';
+  script.src = 'app.js?v=d13700574cfd';
   script.onerror = () => fail('Приложение не загрузилось. Проверьте интернет.');
   document.body.append(script);
 } catch (error) {
   console.error(error);
-  guardOffline();
   fail('Не открылось: ' + error.message);
 }
