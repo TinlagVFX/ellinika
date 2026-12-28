@@ -30,6 +30,16 @@
 <body>
 <div id="app"></div>
 <div id="splash"><img src="icon-192.png" alt=""><div id="status">Открываем…</div></div>
-<script type="module" src="start.js"></script>
+<script>
+  // Страховка на случай, если не загрузился сам start.js: дальше ошибки показывает он.
+  function early(event) {
+    const status = document.getElementById('status');
+    if (!status) return;
+    status.innerHTML = 'Не открылось. Проверьте интернет.<br><button onclick="location.reload()">Открыть заново</button>';
+    console.error(event.message ?? 'не загрузился ' + event.target?.src);
+  }
+  addEventListener('error', early, true);
+</script>
+<script type="module" src="start.js?v=e012ee29cffd"></script>
 </body>
 </html>
