@@ -1,4 +1,4 @@
-import { boot, flush } from './host.js?v=e9d1b68dd400';
+import { boot, flush } from './host.js?v=6aa20fec0002';
 import { t as sqlite3InitModule } from './lib/sqlite3.js';
 
 removeEventListener('error', globalThis.early, true);
@@ -153,7 +153,7 @@ try {
     fontNames: ['NotoSans-Regular', 'NotoSans-Medium', 'NotoSans-SemiBold'],
   });
   const script = document.createElement('script');
-  script.src = 'app.js?v=e9d1b68dd400';
+  script.src = 'app.js?v=6aa20fec0002';
   script.onerror = () => fail('Приложение не загрузилось. Проверьте интернет.');
   document.body.append(script);
 } catch (error) {
